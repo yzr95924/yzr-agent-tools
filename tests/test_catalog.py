@@ -1,4 +1,6 @@
 """Tests for catalog lookup of canonical Chat Completions providers."""
+import sqlite3
+
 from model_switch import catalog
 from _catalog_db import write_catalog_db
 
@@ -78,5 +80,23 @@ def test_load_cache_reads_opencode_snapshot(tmp_path):
 
 def test_load_cache_reports_missing_database(tmp_path):
     data, desc = catalog.load_cache(tmp_path / "missing.db")
+    assert data is None
+    assert "no catalog cache" in desc
+
+
+def test_fixture_writes_the_opencode_v4_catalog_key(tmp_path):
+    db = write_catalog_db(tmp_path / "opencode.db", {})
+    con = sqlite3.connect(str(db))
+    try:
+        keys = [row[0] for row in con.execute("SELECT key FROM kv")]
+    finally:
+        con.close()
+    assert keys == ["models-dev:v4:catalog"]
+
+
+def test_load_cache_ignores_the_v3_catalog_key(tmp_path):
+    db = write_catalog_db(tmp_path / "opencode.db", {},
+                          key="models-dev:v3:catalog")
+    data, desc = catalog.load_cache(db)
     assert data is None
     assert "no catalog cache" in desc

@@ -117,7 +117,7 @@ api_key = "..."
   包和全部模型定义。写入本地字段反而会覆盖继承值。
 - 带 `inherits` 条目的分组渲染成两个别名：隐藏的 `<provider>-base` 先把模板模型
   的定义挂到 `model_id` 键下（模型全部 `disabled`，不进 `/models`），可见别名的
-  `canonical` 指向它并重新启用模型。这依赖 OpenCode 2.4.1 的未文档化行为，
+  `canonical` 指向它并重新启用模型。这依赖 OpenCode 2.4.3 的未文档化行为，
   OpenCode 升级后要复验。
 - 默认模型指针是 `active_model` 的原样输出；没有 `active_model` 时移除指向
   `yzr-*` 的旧指针，外来指针不动。
@@ -128,7 +128,7 @@ api_key = "..."
 ## catalog 解析
 
 model-switch 只读 OpenCode 的本地 models.dev 快照
-（`~/.local/share/opencode/opencode.db`，键 `models-dev:v3:catalog`），不联网。
+（`~/.local/share/opencode/opencode.db`，键 `models-dev:v4:catalog`），不联网。
 
 - OpenCode 对 chat 模型使用第一个带 SDK 的 `api` 路由；model-switch 只接受
   默认路由就是 `chat-completions` 且带 `base_url` 的内置条目。
@@ -154,8 +154,8 @@ pytest tests/test_cli.py tests/test_cli_align.py tests/test_complete_cmd.py
 
 ## 局限
 
-- 只支持 OpenCode 2.4+ 的 `canonical` provider 继承：catalog 键从 2.4 起改为
-  `models-dev:v3:catalog`，更低版本上读不到 catalog。
+- 依赖 OpenCode 的 `models-dev:v4:catalog` 键（2.4.3 实测）：OpenCode 启动时会主动
+  删除 v2/v3 旧键，故 model-switch 不做回退兼容。
 - 只接受默认路由为 Chat Completions 的内置模型；默认走 Messages / Responses
   的模型会被拒绝，不会静默换协议。
 - `--inherits` 只适用于已有分组；显示名默认是 `model_id`，可用 `--display-name`
