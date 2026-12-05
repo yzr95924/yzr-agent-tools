@@ -28,6 +28,10 @@ model-switch model add yzr-zai/glm-5.3 \
   --api-key ... \
   --catalog-provider zai-coding-plan
 
+# MiniMax 国内订阅走 Messages 协议，同样继承内置定义
+model-switch model add yzr-minimax/MiniMax-M4 \
+  --catalog-provider minimax-cn-coding-plan
+
 # 已有 yzr-* 组上加模型：canonical 来源和 key 自动继承
 model-switch model add yzr-zai/glm-5.3-flash --yes
 
@@ -117,7 +121,7 @@ api_key = "..."
   包和全部模型定义。写入本地字段反而会覆盖继承值。
 - 带 `inherits` 条目的分组渲染成两个别名：隐藏的 `<provider>-base` 先把模板模型
   的定义挂到 `model_id` 键下（模型全部 `disabled`，不进 `/models`），可见别名的
-  `canonical` 指向它并重新启用模型。这依赖 OpenCode 2.4.3 的未文档化行为，
+  `canonical` 指向它并重新启用模型。这依赖 OpenCode 的未文档化行为，
   OpenCode 升级后要复验。
 - 默认模型指针是 `active_model` 的原样输出；没有 `active_model` 时移除指向
   `yzr-*` 的旧指针，外来指针不动。
@@ -131,13 +135,13 @@ model-switch 只读 OpenCode 的本地 models.dev 快照
 （`~/.local/share/opencode/opencode.db`，键 `models-dev:v4:catalog`），不联网。
 
 - OpenCode 对 chat 模型使用第一个带 SDK 的 `api` 路由；model-switch 只接受
-  默认路由就是 `chat-completions` 且带 `base_url` 的内置条目。
+  默认路由为 Chat Completions 或 Messages 且带 `base_url` 的内置条目。
 - `model add` 在新 `yzr-*` 组上按 `model_id` 找候选；多个候选一律视为歧义，
   必须用 `--catalog-provider` 钉选。两个内置 provider 即使 host 相同也不自动合并，
   因为 runtime 包可能不同。
 - `model align` 不复制模型字段。它只检查 `canonical_provider/model_id` 是否仍存在、
-  默认路由是否仍是 Chat Completions；端点漂移时更新 `base_url` 并重新渲染，
-  其余情况报错退出。
+  默认路由是否仍为 Chat Completions 或 Messages；端点漂移时更新
+  `base_url` 并重新渲染，其余情况报错退出。
 
 ## 旧配置
 
@@ -154,10 +158,10 @@ pytest tests/test_cli.py tests/test_cli_align.py tests/test_complete_cmd.py
 
 ## 局限
 
-- 依赖 OpenCode 的 `models-dev:v4:catalog` 键（2.4.3 实测）：OpenCode 启动时会主动
+- 依赖 OpenCode 的 `models-dev:v4:catalog` 键：OpenCode 启动时会主动
   删除 v2/v3 旧键，故 model-switch 不做回退兼容。
-- 只接受默认路由为 Chat Completions 的内置模型；默认走 Messages / Responses
-  的模型会被拒绝，不会静默换协议。
+- 只接受默认路由为 Chat Completions 或 Messages 的内置模型；默认走 Responses、
+  图片或视频等路由的模型会被拒绝，不会静默换协议。
 - `--inherits` 只适用于已有分组；显示名默认是 `model_id`，可用 `--display-name`
   指定；价格和发布日期沿用模板模型的。上游收录该模型后，`model align` 会自动
   去掉 `inherits` 和 `display_name`。

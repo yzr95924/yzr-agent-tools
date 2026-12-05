@@ -254,9 +254,9 @@ def test_bundled_at_import_source_present():
     real = pathlib.Path(registry.__file__).parent / "plugins" / "at-import" / "index.ts"
     assert real.is_file()
     text = real.read_text(encoding="utf-8")
-    # dependency-free: the loader accepts a plain default export (probed on
-    # OpenCode 2.0.15); importing the authoring package would need
-    # node_modules resolution from the plugin dir.
+    # dependency-free: the loader accepts a plain default export; importing
+    # the authoring package would need node_modules resolution from the
+    # plugin dir.
     assert 'from "@opencode/plugin"' not in text
     assert 'from "@opencode-ai/plugin"' not in text
     assert "context" in text

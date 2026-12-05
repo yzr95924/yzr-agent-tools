@@ -192,7 +192,8 @@ def _check_inherits(data, canonical, model_id, inherits) -> None:
              "drop --inherits.".format(model_id, canonical))
     if catalog.lookup(data, canonical, inherits) is None:
         _die("canonical provider {!r} does not serve --inherits {!r} "
-             "over a chat-completions default route".format(canonical, inherits))
+             "over a chat-completions or messages default "
+             "route".format(canonical, inherits))
 
 
 def _do_model_add(args: argparse.Namespace) -> None:
@@ -228,8 +229,8 @@ def _do_model_add(args: argparse.Namespace) -> None:
             candidate = catalog.lookup(data, canonical, model_id)
             if candidate is None:
                 _die("canonical provider {!r} does not serve {!r} over a "
-                     "chat-completions default route; pass --inherits "
-                     "<catalog model> to add it with that model's "
+                     "chat-completions or messages default route; pass "
+                     "--inherits <catalog model> to add it with that model's "
                      "definition".format(canonical, model_id))
             if candidate.base_url != siblings[0]["base_url"]:
                 _die("{} uses a drifted base URL; run `model-switch model align` "
@@ -414,7 +415,7 @@ def _do_model_align(args: argparse.Namespace) -> int:
         if candidate is None:
             skipped += 1
             print("{:<{w}}  skip  {} no longer serves {}{!r} over a "
-                  "chat-completions default route".format(
+                  "chat-completions or messages default route".format(
                       ref, canonical, "template " if inherited else "",
                       entry["inherits"] if inherited else entry["model_id"],
                       w=width))

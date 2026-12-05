@@ -66,7 +66,7 @@ def qoder_settings_file() -> Path:
     own settings); those keys are disjoint from ``mcpServers``, so we touch only
     ``mcpServers`` and preserve the rest.
 
-    Verified against qodercli 1.0.43: ``qodercli mcp add <name> --scope user``
+    Verified against qodercli: ``qodercli mcp add <name> --scope user``
     writes here, and ``qodercli mcp get <name>`` reports "User config" scope at
     this path. (Qoder CLI also reads project/workspace scopes like Claude Code,
     but user-scope is what mcp-plugin-mgr manages.)

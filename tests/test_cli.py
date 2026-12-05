@@ -16,6 +16,7 @@ def yzr_paths(_isolate_yzr_state):
 
 BASE = "https://dashscope.aliyuncs.com/compatible-mode/v1"
 ZAI_BASE = "https://api.z.ai/api/coding/paas/v4"
+MINIMAX_BASE = "https://api.minimax.cn/anthropic/v1"
 
 
 def _catalog():
@@ -41,6 +42,11 @@ def _catalog():
                 "sdk": {
                     "opencodeai": "@opencode/ai/providers/zai-coding-plan/chat",
                 },
+            }}}}},
+        "minimax-cn-coding-plan": {"models": {"MiniMax-M4": {"type": "chat", "api": {
+            "messages": {
+                "base_url": MINIMAX_BASE,
+                "sdk": {"opencodeai": "@opencode/ai/providers/minimax/messages"},
             }}}}},
     }
 
@@ -75,6 +81,32 @@ def test_model_add_writes_registry_and_renders_canonical_alias(yzr_paths):
     provider = data["providers"]["yzr-dashscope"]
     assert provider["canonical"] == "alibaba-cn"
     assert provider["models"] == {"glm-5.3": {}}
+    assert "package" not in provider
+    assert "model" not in data
+
+
+def test_model_add_accepts_a_messages_default_route(yzr_paths):
+    # Goal: Manage a MiniMax subscription through the same alias registry.
+    # Case: MiniMax-M4 resolves to the MiniMax China coding plan over messages.
+    # Checks: The alias inherits the canonical provider without local model fields.
+    result = runner([
+        "model", "add", "yzr-minimax/MiniMax-M4", "--api-key", "SECRET",
+        "--catalog-provider", "minimax-cn-coding-plan", "--yes",
+    ])
+    assert result.exit_code == 0, result.stdout
+    reg = toml_loads(Path(yzr_paths["models"]).read_text())
+    assert reg["models"] == [{
+        "model_id": "MiniMax-M4",
+        "provider": "yzr-minimax",
+        "canonical_provider": "minimax-cn-coding-plan",
+        "base_url": MINIMAX_BASE,
+        "api_key": "SECRET",
+    }]
+    data = json.loads(Path(yzr_paths["opencode"]).read_text())
+    provider = data["providers"]["yzr-minimax"]
+    assert provider["canonical"] == "minimax-cn-coding-plan"
+    assert provider["settings"] == {"baseURL": MINIMAX_BASE, "apiKey": "SECRET"}
+    assert provider["models"] == {"MiniMax-M4": {}}
     assert "package" not in provider
     assert "model" not in data
 

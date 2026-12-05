@@ -8,7 +8,7 @@ preserve every other key.
 
 Qoder CLI's MCP vocabulary is nearly identical to Claude Code's (it ships a
 ``qodercli mcp add/remove/list`` CLI modeled on ``claude mcp``), with one
-difference verified against qodercli 1.0.43 by adding servers via
+difference verified against qodercli by adding servers via
 ``qodercli --config-dir <tmp> mcp add ... --scope user`` and inspecting the
 resulting settings.json:
 
@@ -23,7 +23,7 @@ Shapes we write (match ``qodercli mcp add`` exactly):
   http:  {"url": <url>, "type": "http", "headers": {...}}   # headers only if non-empty
 
 Enable/disable mirrors ``qodercli mcp disable/enable`` (verified against
-qodercli 1.1.21 with a temp --config-dir): disable adds ``"disabled": true``
+qodercli with a temp --config-dir): disable adds ``"disabled": true``
 to the server object in place, enable removes that key again. Both preserve
 every other key, so foreign fields survive flag flips.
 

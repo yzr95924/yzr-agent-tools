@@ -1,6 +1,6 @@
 """Tests for the Qoder CLI MCP driver (~/.qoder/settings.json mcpServers).
 
-Shape facts verified against qodercli 1.0.43 by running
+Shape facts verified against qodercli by running
 ``qodercli --config-dir <tmp> mcp add ... --scope user`` and inspecting the
 resulting settings.json: stdio carries NO ``type`` and omits empty ``env``,
 http carries ``type: http``.

@@ -1,6 +1,6 @@
 """Fixture writer for OpenCode's catalog cache (its SQLite database).
 
-Mirrors the real shape OpenCode 2.4.3 writes: table ``kv``, row
+Mirrors the real shape OpenCode writes: table ``kv``, row
 ``models-dev:v4:catalog`` whose value is a JSON envelope carrying the
 provider map as a JSON string in ``body``. Providers carry no ``api`` of their
 own — every model entry holds its own ``api`` route dict,

@@ -42,7 +42,7 @@ def test_opencode_config_file_honors_xdg_and_default(monkeypatch, tmp_path):
         tmp_path / ".config" / "opencode" / "opencode.json")
 
 
-# OpenCode 2.0's models.dev snapshot is a kv row in its SQLite database,
+# OpenCode's models.dev snapshot is a kv row in its SQLite database,
 # $XDG_DATA_HOME/opencode/opencode.db (default ~/.local/share/opencode/...).
 
 

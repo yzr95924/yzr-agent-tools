@@ -56,7 +56,7 @@ src/mcp_plugin_mgr/
 
 启停的**控制流在 base**(`set_enabled`：先查 `native_disable`，再摆 `flagged`/`absent`/`written`
 三态；`_update_server` 只在 flag 真变时落盘),**词表在 driver**(`_flag_mutation` 返回 mutate 闭包：
-OpenCode / Qoder CLI 均用 `disabled`(Qoder CLI 1.1.21 实测对齐 `qodercli mcp disable/enable` 的产出）。Claude Code 无原生 flag
+OpenCode / Qoder CLI 均用 `disabled`(实测对齐 `qodercli mcp disable/enable` 的产出）。Claude Code 无原生 flag
 （其 `/mcp` 面板的停用是按项目写 `disabledMcpServers`），故删条目；
 只有它需要在写前做 drift 比对（`_drift_report`：列出 `+ 仅 agent 侧有` / `~ 值不同`，容器值不打印
 以免回显 token，非阻断）。
@@ -124,7 +124,7 @@ description = "..."
   false 才落盘)+ driver 翻译」:
   - OpenCode:`mcp.servers.<name>.disabled` 原地翻（实测 `opencode mcp` 无 enable/disable 子命令，
     只能改配置）；
-  - Qoder CLI:`disabled` 原地加/删（1.1.21 实测 `qodercli mcp disable/enable` 的落盘形式，逐字节对齐）；
+  - Qoder CLI:`disabled` 原地加/删（实测 `qodercli mcp disable/enable` 的落盘形式，逐字节对齐）；
   - Claude Code：无全局 flag（`/mcp` 面板的停用是按项目写 `disabledMcpServers`），故删条目；
     registry 留全量 → `enable` 无需重配。启用前做 **drift 比对**(live vs `render(entry)`),
     列出 `+仅 agent 侧有` / `~值不同` 并**警告但不阻断**（退出码仍 0）——agent 侧手加字段无法从

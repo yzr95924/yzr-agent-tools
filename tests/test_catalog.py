@@ -1,4 +1,4 @@
-"""Tests for catalog lookup of canonical Chat Completions providers."""
+"""Tests for catalog lookup of canonical chat providers."""
 import sqlite3
 
 from model_switch import catalog
@@ -23,18 +23,38 @@ def test_default_route_uses_the_first_packaged_api():
         "chat-completions", "https://ours.example/v1")
 
 
-def test_model_candidates_only_accept_chat_completions_default_routes():
+def test_model_candidates_accept_chat_and_messages_default_routes():
+    # Goal: Alias both chat protocols without accepting other API routes.
+    # Case: The same model is served over chat-completions, messages and responses.
+    # Checks: Only chat-completions and messages providers become candidates.
     data = {
         "ours": {"models": {"m": _entry({
             "chat-completions": _route("https://ours.example/v1", "@p/a"),
         })}},
-        "messages-first": {"models": {"m": _entry({
+        "messages-only": {"models": {"m": _entry({
             "messages": _route("https://ours.example/anthropic", "@p/m"),
-            "chat-completions": _route("https://ours.example/v1", "@p/a"),
+        })}},
+        "responses-only": {"models": {"m": _entry({
+            "responses": _route("https://ours.example/v1", "@p/r"),
         })}},
     }
     assert [c.provider for c in catalog.model_candidates(data, "m")] == [
-        "ours"]
+        "messages-only", "ours"]
+
+
+def test_lookup_accepts_a_messages_default_route():
+    # Goal: Resolve a Messages model through its canonical provider.
+    # Case: MiniMax serves MiniMax-M4 over messages.
+    # Checks: The candidate keeps the provider and Anthropic-compatible base URL.
+    data = {
+        "minimax-cn-coding-plan": {"models": {"MiniMax-M4": _entry({
+            "messages": _route(
+                "https://api.minimax.cn/anthropic/v1", "@p/minimax"),
+        })}},
+    }
+    candidate = catalog.lookup(data, "minimax-cn-coding-plan", "MiniMax-M4")
+    assert candidate.provider == "minimax-cn-coding-plan"
+    assert candidate.base_url == "https://api.minimax.cn/anthropic/v1"
 
 
 def test_pick_requires_a_pin_when_candidates_are_ambiguous():

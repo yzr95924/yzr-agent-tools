@@ -96,11 +96,25 @@ api_key = "SECRET"
     assert "skip" in result.stdout
 
 
-def test_align_rejects_a_non_chat_default_route(yzr_paths):
+def test_align_checks_a_messages_default_route(yzr_paths):
+    # Goal: Keep Messages aliases valid during catalog drift checks.
+    # Case: The canonical model uses a messages default route.
+    # Checks: Align succeeds without rewriting the registry or rendered config.
     _seed(yzr_paths, route="messages")
     result = runner(["model", "align"])
+    assert result.exit_code == 0, result.stdout
+    assert "ok" in result.stdout
+
+
+@pytest.mark.parametrize("route", ["responses", "images"])
+def test_align_rejects_an_unsupported_default_route(yzr_paths, route):
+    # Goal: Preserve the protocol restriction for non-chat routes.
+    # Case: The canonical model uses responses or images.
+    # Checks: Align skips the model and exits with an error.
+    _seed(yzr_paths, route=route)
+    result = runner(["model", "align"])
     assert result.exit_code == 1
-    assert "chat-completions" in result.stdout
+    assert "skip" in result.stdout
 
 
 def test_align_checks_the_template_of_inherited_models(yzr_paths):

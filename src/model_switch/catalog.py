@@ -3,9 +3,10 @@
 The catalog snapshot (kv key ``models-dev:v4:catalog``) gives
 every model its own ordered ``api`` routes. OpenCode runs a chat model through
 the first route that carries an SDK, so that route is the one an alias
-inherits. model-switch only accepts sources whose default route is
-``chat-completions`` with a base URL: aliasing any other default would change
-the protocol, not just the provider name.
+inherits. model-switch accepts chat sources whose default route is
+``chat-completions`` or ``messages`` with a base URL: the canonical provider
+keeps both the protocol and its runtime package. Other default routes are
+rejected instead of being aliased to a different protocol.
 """
 import json
 import sqlite3
@@ -18,6 +19,7 @@ from model_switch import paths
 
 
 _CATALOG_KV_KEY = "models-dev:v4:catalog"
+_SUPPORTED_ROUTES = ("chat-completions", "messages")
 
 
 @dataclass
@@ -58,7 +60,7 @@ def default_route(entry: Dict[str, Any]) -> Tuple[str, str]:
 
 def _candidate(provider: str, entry: Dict[str, Any]) -> Optional[Candidate]:
     route, base_url = default_route(entry)
-    if route != "chat-completions":
+    if route not in _SUPPORTED_ROUTES:
         return None
     return Candidate(provider=provider, base_url=base_url)
 
@@ -108,8 +110,8 @@ def pick(cands: List[Candidate], pin: Optional[str] = None) -> Pick:
         return Pick(None, "provider {!r} has no matching model".format(pin),
                     list(cands))
     if not cands:
-        return Pick(None, "no catalog model with a chat-completions default "
-                          "route")
+        return Pick(None, "no catalog model with a chat-completions or "
+                          "messages default route")
     if len(cands) > 1:
         return Pick(None, "ambiguous catalog providers", list(cands))
     return Pick(cands[0], "single catalog provider")

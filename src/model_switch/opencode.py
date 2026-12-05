@@ -11,8 +11,8 @@ a definition only onto the model key it is filed under, so a hidden
 ``<provider>-base`` alias first re-keys the template under the inherited
 model's ID, with every model disabled to keep the alias out of /models; the
 visible alias then takes ``canonical`` from it and re-enables its models.
-Verified against OpenCode 2.4.3 — the lookup order is undocumented, so
-re-check after an OpenCode upgrade.
+The lookup order is undocumented, so re-check after an OpenCode
+upgrade.
 """
 import json
 import os
