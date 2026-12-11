@@ -7,12 +7,14 @@ never copied into the registry.
 
 Output goes to stdout; errors to stderr. Exit codes:
   0 = success
-  1 = user error (bad reference, missing credentials, unresolved catalog)
+  1 = user error or drift (bad reference, missing credentials, unresolved
+      catalog, skipped or deprecated models)
   2 = argparse error (unknown command / flag)
 """
 import argparse
 import json
 import sys
+from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
 from model_switch import catalog, opencode, paths, store, ui
@@ -187,13 +189,13 @@ def _print_add_summary(ref: str, canonical: str, base_url: str,
 
 def _check_inherits(data, canonical, model_id, inherits) -> None:
     """Die unless ``inherits`` is a catalog model fit to back ``model_id``."""
-    if catalog.lookup(data, canonical, model_id) is not None:
+    if catalog.lookup(data, canonical, model_id).candidate is not None:
         _die("{} is already in the upstream catalog under {!r}; "
              "drop --inherits.".format(model_id, canonical))
-    if catalog.lookup(data, canonical, inherits) is None:
-        _die("canonical provider {!r} does not serve --inherits {!r} "
-             "over a chat-completions or messages default "
-             "route".format(canonical, inherits))
+    found = catalog.lookup(data, canonical, inherits)
+    if found.candidate is None:
+        _die("canonical provider {!r} does not serve --inherits {!r}: "
+             "{}".format(canonical, inherits, found.reason))
 
 
 def _do_model_add(args: argparse.Namespace) -> None:
@@ -226,12 +228,12 @@ def _do_model_add(args: argparse.Namespace) -> None:
         if args.inherits:
             _check_inherits(data, canonical, model_id, args.inherits)
         else:
-            candidate = catalog.lookup(data, canonical, model_id)
-            if candidate is None:
-                _die("canonical provider {!r} does not serve {!r} over a "
-                     "chat-completions or messages default route; pass "
+            found = catalog.lookup(data, canonical, model_id)
+            if found.candidate is None:
+                _die("canonical provider {!r} does not serve {!r}: {}; pass "
                      "--inherits <catalog model> to add it with that model's "
-                     "definition".format(canonical, model_id))
+                     "definition".format(canonical, model_id, found.reason))
+            candidate = found.candidate
             if candidate.base_url != siblings[0]["base_url"]:
                 _die("{} uses a drifted base URL; run `model-switch model align` "
                      "before adding models to it.".format(provider))
@@ -379,21 +381,96 @@ def _do_model_use(args: argparse.Namespace) -> None:
 # --- align --------------------------------------------------------------------
 
 
-def _backing_candidate(data, entry):
-    """``(candidate, inherited)``: the catalog entry backing ``entry``.
+def _backing_lookup(data, entry):
+    """``(lookup, inherited)``: the catalog resolution backing ``entry``.
 
     An ``inherits`` entry is backed by its template until the catalog serves
     the model itself.
     """
     canonical = entry["canonical_provider"]
-    candidate = catalog.lookup(data, canonical, entry["model_id"])
+    found = catalog.lookup(data, canonical, entry["model_id"])
     template = entry.get("inherits")
-    if candidate is None and template:
+    if found.candidate is None and template:
         return catalog.lookup(data, canonical, template), True
-    return candidate, False
+    return found, False
 
 
-def _do_model_align(args: argparse.Namespace) -> int:
+def _resolved_entries(data, reg):
+    """``{ref: (entry, lookup, inherited)}`` for every registry entry."""
+    resolved = {}
+    for ref in store.iter_refs(reg):
+        entry = store.get_model(reg, ref)
+        found, inherited = _backing_lookup(data, entry)
+        resolved[ref] = (entry, found, inherited)
+    return resolved
+
+
+def _endpoint_conflicts(resolved):
+    """Providers whose entries resolve to more than one catalog base URL."""
+    urls = {}
+    for entry, found, _ in resolved.values():
+        if found.candidate is not None:
+            urls.setdefault(entry["provider"], set()).add(
+                found.candidate.base_url)
+    return {pid: found for pid, found in urls.items() if len(found) > 1}
+
+
+@dataclass
+class AlignReport:
+    """Counters of one align run; ``drifted`` decides the exit code."""
+
+    changed: int = 0
+    skipped: int = 0
+    deprecated: int = 0
+
+    @property
+    def drifted(self) -> bool:
+        return bool(self.skipped or self.deprecated)
+
+
+def _skip_detail(entry, found, inherited, conflicts):
+    """Why ``entry`` cannot be aligned, or None when it can."""
+    provider = entry["provider"]
+    if provider in conflicts:
+        return "resolves to different base URLs in the catalog: {}".format(
+            ", ".join(sorted(conflicts[provider])))
+    if found.candidate is None:
+        detail = found.reason
+        if inherited:
+            detail = "template {!r} {}".format(entry["inherits"], detail)
+        return detail
+    return None
+
+
+def _apply_alignment(entry, candidate):
+    """Rewrite one entry for its candidate; return the changed fields."""
+    changes = []
+    if entry.get("inherits"):
+        del entry["inherits"]
+        entry.pop("display_name", None)
+        changes.append("dropped inherits")
+    if candidate.base_url != entry["base_url"]:
+        entry["base_url"] = candidate.base_url
+        changes.append("base_url")
+    return changes
+
+
+def _print_align_row(ref, state, canonical, detail, width):
+    print("{:<{w}}  {:<7}  {}  {}".format(ref, state, canonical, detail,
+                                          w=width))
+
+
+def _finish_align(reg, report, total, desc):
+    """Persist the registry, re-render the config, print the summary."""
+    if report.changed:
+        _save(reg)
+    _sync(reg, create=False)
+    print("align: {} updated, {} skipped, {} deprecated (of {}) via {}".format(
+        report.changed, report.skipped, report.deprecated, total, desc))
+    return report
+
+
+def _do_model_align(args: argparse.Namespace) -> AlignReport:
     reg = _load_registry()
     if args.ref is not None and store.get_model(reg, args.ref) is None:
         _die("model {!r} not found.".format(args.ref))
@@ -405,45 +482,40 @@ def _do_model_align(args: argparse.Namespace) -> int:
     if data is None:
         _die("{}; cannot align without it.".format(desc))
 
-    width = max(len(r) for r in targets)
-    changed = 0
-    skipped = 0
-    for ref in targets:
-        entry = store.get_model(reg, ref)
-        canonical = entry["canonical_provider"]
-        candidate, inherited = _backing_candidate(data, entry)
-        if candidate is None:
-            skipped += 1
-            print("{:<{w}}  skip  {} no longer serves {}{!r} over a "
-                  "chat-completions or messages default route".format(
-                      ref, canonical, "template " if inherited else "",
-                      entry["inherits"] if inherited else entry["model_id"],
-                      w=width))
-            continue
-        if inherited:
-            print("{:<{w}}  {:<7}  {}  inherits {}".format(
-                ref, "ok", canonical, entry["inherits"], w=width))
-            continue
-        changes = []
-        if entry.get("inherits"):
-            del entry["inherits"]
-            entry.pop("display_name", None)
-            changes.append("dropped inherits")
-        if candidate.base_url != entry["base_url"]:
-            entry["base_url"] = candidate.base_url
-            changes.append("base_url")
-        if changes:
-            changed += 1
-        print("{:<{w}}  {:<7}  {}  {}".format(
-            ref, "aligned" if changes else "ok", canonical,
-            ", ".join(changes) or "no change", w=width))
+    # Resolve everything first: a group whose entries point at different
+    # endpoints must be skipped whole, before any entry is rewritten
+    resolved = _resolved_entries(data, reg)
+    conflicts = _endpoint_conflicts(resolved)
 
-    if changed:
-        _save(reg)
-        _sync(reg, create=False)
-    print("align: {} updated, {} skipped (of {}) via {}".format(
-        changed, skipped, len(targets), desc))
-    return 1 if skipped else 0
+    width = max(len(r) for r in targets)
+    report = AlignReport()
+    for ref in targets:
+        entry, found, inherited = resolved[ref]
+        canonical = entry["canonical_provider"]
+        skip = _skip_detail(entry, found, inherited, conflicts)
+        if skip is not None:
+            report.skipped += 1
+            _print_align_row(ref, "skip", canonical, skip, width)
+            continue
+        candidate = found.candidate
+        if candidate.deprecated:
+            report.deprecated += 1
+        if inherited:
+            note = (" (template deprecated upstream)"
+                    if candidate.deprecated else "")
+            _print_align_row(ref, "ok", canonical,
+                             "inherits {}{}".format(entry["inherits"], note),
+                             width)
+            continue
+        changes = _apply_alignment(entry, candidate)
+        note = " (deprecated upstream)" if candidate.deprecated else ""
+        if changes:
+            report.changed += 1
+        _print_align_row(ref, "aligned" if changes else "ok", canonical,
+                         "{}{}".format(", ".join(changes) or "no change",
+                                       note), width)
+
+    return _finish_align(reg, report, len(targets), desc)
 
 
 # --- completion plumbing ------------------------------------------------------
@@ -483,7 +555,8 @@ def _dispatch(args: argparse.Namespace) -> int:
         elif args.model_action == "use":
             _do_model_use(args)
         elif args.model_action == "align":
-            return _do_model_align(args)
+            report = _do_model_align(args)
+            return 1 if report.drifted else 0
         return 0
     if args.cmd == "status":
         _do_status()

@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from _cli_runner import invoke_cli as runner
-from _catalog_db import write_catalog_db
+from _catalog_db import provider, write_catalog_db
 from model_switch._compat import toml_loads
 
 
@@ -20,35 +20,18 @@ MINIMAX_BASE = "https://api.minimax.cn/anthropic/v1"
 
 
 def _catalog():
-    return {
-        "alibaba-cn": {"models": {
-            "glm-5.3": {"type": "chat", "api": {"chat-completions": {
-                "base_url": BASE,
-                "sdk": {"opencodeai": "@opencode/ai/providers/alibaba/chat"},
-            }}},
-            "qwen3.8-flash": {"type": "chat", "api": {"chat-completions": {
-                "base_url": BASE,
-                "sdk": {"opencodeai": "@opencode/ai/providers/alibaba/chat"},
-            }}},
-        }},
-        "zai": {"models": {"glm-5.3": {"type": "chat", "api": {
-            "chat-completions": {
-                "base_url": ZAI_BASE,
-                "sdk": {"opencodeai": "@opencode/ai/providers/zai/chat"},
-            }}}}},
-        "zai-coding-plan": {"models": {"glm-5.3": {"type": "chat", "api": {
-            "chat-completions": {
-                "base_url": ZAI_BASE,
-                "sdk": {
-                    "opencodeai": "@opencode/ai/providers/zai-coding-plan/chat",
-                },
-            }}}}},
-        "minimax-cn-coding-plan": {"models": {"MiniMax-M4": {"type": "chat", "api": {
-            "messages": {
-                "base_url": MINIMAX_BASE,
-                "sdk": {"opencodeai": "@opencode/ai/providers/minimax/messages"},
-            }}}}},
-    }
+    return [
+        provider("alibaba-cn", "@opencode/ai/providers/alibaba/chat", BASE,
+                 {"glm-5.3": None, "qwen3.8-flash": None}),
+        provider("zai", "@opencode/ai/providers/zai/chat", ZAI_BASE,
+                 {"glm-5.3": None}),
+        provider("zai-coding-plan",
+                 "@opencode/ai/providers/zai-coding-plan/chat", ZAI_BASE,
+                 {"glm-5.3": None}),
+        provider("minimax-cn-coding-plan",
+                 "@opencode/ai/providers/minimax/messages", MINIMAX_BASE,
+                 {"MiniMax-M4": None}),
+    ]
 
 
 @pytest.fixture(autouse=True)
@@ -85,7 +68,7 @@ def test_model_add_writes_registry_and_renders_canonical_alias(yzr_paths):
     assert "model" not in data
 
 
-def test_model_add_accepts_a_messages_default_route(yzr_paths):
+def test_model_add_accepts_a_messages_package(yzr_paths):
     # Goal: Manage a MiniMax subscription through the same alias registry.
     # Case: MiniMax-M4 resolves to the MiniMax China coding plan over messages.
     # Checks: The alias inherits the canonical provider without local model fields.

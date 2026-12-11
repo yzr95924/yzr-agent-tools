@@ -132,16 +132,23 @@ api_key = "..."
 ## catalog 解析
 
 model-switch 只读 OpenCode 的本地 models.dev 快照
-（`~/.local/share/opencode/opencode.db`，键 `models-dev:v4:catalog`），不联网。
+（`~/.local/share/opencode/opencode.db`，键 `models-dev:v7:catalog`），不联网。
+envelope 的 `base` 是 base64+gzip 的 provider 数组；每个 provider 带
+`info.package`（runtime 包）和 `info.settings.baseURL`，模型可以用自己的
+`package` / `settings.baseURL` 覆盖。
 
-- OpenCode 对 chat 模型使用第一个带 SDK 的 `api` 路由；model-switch 只接受
-  默认路由为 Chat Completions 或 Messages 且带 `base_url` 的内置条目。
+- 协议由 package 路径的末段决定：`/chat` 是 Chat Completions，`/messages`
+  是 Messages。model-switch 只接受这两种；裸包名（如 `openai-compatible`、
+  `anthropic`）、`aisdk:` 以及 `/responses`、`/images` 等一律拒绝，不会静默换协议。
 - `model add` 在新 `yzr-*` 组上按 `model_id` 找候选；多个候选一律视为歧义，
   必须用 `--catalog-provider` 钉选。两个内置 provider 即使 host 相同也不自动合并，
   因为 runtime 包可能不同。
-- `model align` 不复制模型字段。它只检查 `canonical_provider/model_id` 是否仍存在、
-  默认路由是否仍为 Chat Completions 或 Messages；端点漂移时更新
-  `base_url` 并重新渲染，其余情况报错退出。
+- `model align` 不复制模型字段。它检查 `canonical_provider/model_id` 是否仍存在、
+  package 是否仍是 Chat Completions 或 Messages、端点是否漂移；端点漂移时更新
+  `base_url` 并重新渲染。没有漂移时也会按注册表重渲染 `opencode.json`，把手工改
+  注册表后残留的别名清掉。上游标成 `deprecated` 的模型会在报告里单独计数并以非零
+  状态退出；跳过的条目带原因；同一 `yzr-*` 组在 catalog 里解析出多个不同端点时整组
+  跳过，不改注册表。
 
 ## 旧配置
 
@@ -158,10 +165,10 @@ pytest tests/test_cli.py tests/test_cli_align.py tests/test_complete_cmd.py
 
 ## 局限
 
-- 依赖 OpenCode 的 `models-dev:v4:catalog` 键：OpenCode 启动时会主动
-  删除 v2/v3 旧键，故 model-switch 不做回退兼容。
-- 只接受默认路由为 Chat Completions 或 Messages 的内置模型；默认走 Responses、
-  图片或视频等路由的模型会被拒绝，不会静默换协议。
+- 依赖 OpenCode 的 `models-dev:v7:catalog` 键；OpenCode 升级换 key 或改快照结构时
+  model-switch 需要跟进，不做旧版本回退。
+- 只接受 package 为 Chat Completions 或 Messages 的内置模型；Responses、图片、
+  视频等包以及包名看不出协议的 provider 会被拒绝，不会静默换协议。
 - `--inherits` 只适用于已有分组；显示名默认是 `model_id`，可用 `--display-name`
   指定；价格和发布日期沿用模板模型的。上游收录该模型后，`model align` 会自动
   去掉 `inherits` 和 `display_name`。
