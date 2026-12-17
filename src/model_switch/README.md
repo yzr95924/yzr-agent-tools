@@ -132,7 +132,7 @@ api_key = "..."
 ## catalog 解析
 
 model-switch 只读 OpenCode 的本地 models.dev 快照
-（`~/.local/share/opencode/opencode.db`，键 `models-dev:v7:catalog`），不联网。
+（`~/.local/share/opencode/opencode.db`，键 `models-dev:v9:catalog`），不联网。
 envelope 的 `base` 是 base64+gzip 的 provider 数组；每个 provider 带
 `info.package`（runtime 包）和 `info.settings.baseURL`，模型可以用自己的
 `package` / `settings.baseURL` 覆盖。
@@ -165,7 +165,7 @@ pytest tests/test_cli.py tests/test_cli_align.py tests/test_complete_cmd.py
 
 ## 局限
 
-- 依赖 OpenCode 的 `models-dev:v7:catalog` 键；OpenCode 升级换 key 或改快照结构时
+- 依赖 OpenCode 的 `models-dev:v9:catalog` 键；OpenCode 升级换 key 或改快照结构时
   model-switch 需要跟进，不做旧版本回退。
 - 只接受 package 为 Chat Completions 或 Messages 的内置模型；Responses、图片、
   视频等包以及包名看不出协议的 provider 会被拒绝，不会静默换协议。

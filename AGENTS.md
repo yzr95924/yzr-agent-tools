@@ -72,7 +72,7 @@ tmp、用 tmp 路径替换 registry 里的 driver 单例、teardown 时用 mtime
 - OpenCode 侧按 **V2 原生形状**：MCP 写 `mcp.servers`、stdio 的环境变量键是
   `environment` 不是 `env`；V1 兼容路径已删除，不要加回去。
 - model-switch 从 OpenCode 的 sqlite catalog（`$XDG_DATA_HOME/opencode/opencode.db`，
-  表 `kv`、键 `models-dev:v7:catalog`，不做旧 key 回退）解析内置来源：
+  表 `kv`、键 `models-dev:v9:catalog`，不做旧 key 回退）解析内置来源：
   **只读、不发网络请求**。envelope 的 `base` 是 base64+gzip 的 provider 数组；只接受
   `type == "chat"` 且协议由 `info.package`（模型可用 `package` 覆盖）末段决定为
   `/chat` 或 `/messages` 的条目，裸包名和 `aisdk:` 一律拒绝；端点取模型

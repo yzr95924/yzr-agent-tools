@@ -1,7 +1,7 @@
 """Fixture writer for OpenCode's catalog cache (its SQLite database).
 
-Mirrors the real shape OpenCode 2.5.x writes: table ``kv``, row
-``models-dev:v7:catalog`` whose value is a JSON envelope carrying the
+Mirrors the real shape OpenCode 2.6.x writes: table ``kv``, row
+``models-dev:v9:catalog`` whose value is a JSON envelope carrying the
 base64+gzip-encoded provider array in ``base``. A provider is
 ``{info: {id, name, package, settings: {baseURL}}, models: [...]}``; a model
 may override the provider's ``package`` or ``settings.baseURL``.
@@ -11,7 +11,7 @@ import gzip
 import json
 import sqlite3
 
-CATALOG_KV_KEY = "models-dev:v7:catalog"
+CATALOG_KV_KEY = "models-dev:v9:catalog"
 
 
 def provider(provider_id, package, base_url, models):
@@ -40,7 +40,7 @@ def write_catalog_db(path, providers, updated_ms=1790181352116,
     envelope = json.dumps({
         "updatedAt": updated_ms,
         "digest": "fixture",
-        "version": "2.5.1",
+        "version": "2.6.1",
         "base": base64.b64encode(
             gzip.compress(json.dumps(providers).encode("utf-8"))).decode("ascii"),
     })

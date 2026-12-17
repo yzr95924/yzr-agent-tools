@@ -125,7 +125,7 @@ def test_pick_requires_a_pin_when_candidates_are_ambiguous():
 
 
 def test_load_cache_reads_opencode_snapshot(tmp_path):
-    # Goal: Read the v7 snapshot the way OpenCode writes it
+    # Goal: Read the v9 snapshot the way OpenCode writes it
     # Case: An envelope with a base64+gzip provider array
     # Checks: Providers decode intact and the description carries a timestamp
     providers = [provider("ours", CHAT, "https://ours.example/v1",
@@ -145,10 +145,10 @@ def test_load_cache_reports_missing_database(tmp_path):
     assert "no catalog cache" in desc
 
 
-def test_fixture_writes_the_opencode_v7_catalog_key(tmp_path):
-    # Goal: Keep the fixture on the key OpenCode 2.5.x writes
+def test_fixture_writes_the_opencode_v9_catalog_key(tmp_path):
+    # Goal: Keep the fixture on the key OpenCode 2.6.x writes
     # Case: Write an empty provider array
-    # Checks: The kv table holds exactly the v7 key
+    # Checks: The kv table holds exactly the v9 key
     db = write_catalog_db(tmp_path / "opencode.db", [])
     con = sqlite3.connect(str(db))
     try:
@@ -158,12 +158,12 @@ def test_fixture_writes_the_opencode_v7_catalog_key(tmp_path):
     assert keys == [CATALOG_KV_KEY]
 
 
-def test_load_cache_ignores_the_v4_catalog_key(tmp_path):
-    # Goal: Track the only key OpenCode 2.5.x writes, with no fallback
-    # Case: The database holds the retired v4 key instead
+def test_load_cache_ignores_the_v7_catalog_key(tmp_path):
+    # Goal: Track the only key OpenCode 2.6.x writes, with no fallback
+    # Case: The database holds the retired v7 key instead
     # Checks: The snapshot is reported as missing
     db = write_catalog_db(tmp_path / "opencode.db", [],
-                          key="models-dev:v4:catalog")
+                          key="models-dev:v7:catalog")
     data, desc = catalog.load_cache(db)
     assert data is None
     assert "no catalog cache" in desc

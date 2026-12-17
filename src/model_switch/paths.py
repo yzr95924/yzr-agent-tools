@@ -39,7 +39,7 @@ def catalog_db_file() -> Path:
 
     OpenCode >= 2.0 stores the fetched catalog in its SQLite database
     ``$XDG_DATA_HOME/opencode/opencode.db``, table ``kv``, key
-    ``models-dev:v7:catalog`` whose envelope carries a base64+gzip provider
+    ``models-dev:v9:catalog`` whose envelope carries a base64+gzip provider
     array in ``base``. Read-only for model-switch.
     """
     return _data_base() / "opencode" / "opencode.db"

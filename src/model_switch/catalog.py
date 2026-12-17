@@ -1,6 +1,6 @@
 """Resolve canonical model sources from OpenCode's catalog cache.
 
-The snapshot (kv key ``models-dev:v7:catalog``) is a base64+gzip JSON array of
+The snapshot (kv key ``models-dev:v9:catalog``) is a base64+gzip JSON array of
 providers. A provider carries its runtime ``package`` and the endpoint in
 ``info.settings.baseURL``; a model may override either with its own
 ``package`` / ``settings.baseURL``. OpenCode derives the protocol from the
@@ -21,7 +21,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from model_switch import paths
 
 
-_CATALOG_KV_KEY = "models-dev:v7:catalog"
+_CATALOG_KV_KEY = "models-dev:v9:catalog"
 
 # OpenCode reads the protocol off the provider package's last path segment
 _CHAT_PACKAGE_SUFFIXES = frozenset({"chat", "messages"})
